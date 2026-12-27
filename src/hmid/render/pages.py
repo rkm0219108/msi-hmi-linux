@@ -10,6 +10,7 @@ from ..hwmon import fmt_rate, load_state, temp_state
 from ..panel.protocol import HEIGHT as H
 from ..panel.protocol import WIDTH as W
 from ..sensors import Sample
+from ..sensors.network import local_ip
 from . import draw as D
 from . import theme as T
 
@@ -18,6 +19,14 @@ class Renderer:
     def __init__(self, theme_id=2):
         self.theme = T.get(theme_id)
         self._bg = None
+        self._ip = None
+
+    def _local_ip(self):
+        """The machine's LAN address: kept once resolved (rarely changes); retried
+        while it fails, in case the network comes up later."""
+        if self._ip is None:
+            self._ip = local_ip()
+        return self._ip
 
     def _canvas(self):
         if self._bg is None:
@@ -31,6 +40,7 @@ class Renderer:
         d = ImageDraw.Draw(im)
         D.text(d, (W / 2, 14), time.strftime("%H:%M", s.time), 86, th.primary, "ma", spacing=-1)
         D.text(d, (W / 2, 116), hwmon.zh_date(s.time), 22, th.secondary, "ma", bold=False)
+        D.text(d, (W / 2, 140), f"本機 IP {self._local_ip() or '–'}", 16, th.secondary, "ma")
         D.divider(im, 158, th)
 
         card_h, net_h, gap, y = 148, 128, 12, 174
@@ -47,9 +57,10 @@ class Renderer:
                 D.text(d, (right, y + 52), side, 40, side_color, "ra")
             D.bar(im, px, y + card_h - 28, W - 2 * px, pct, load_state(pct), th)
 
-        cl, ct = s.cpu_load, s.cpu_temp
+        cl, ct, cpu_fan = s.cpu_load, s.cpu_temp, s.fans.get("cpu_fan")
         meta = " · ".join(x for x in (f"{s.cpu_mhz / 1000:.1f} GHz" if s.cpu_mhz else "",
-                                      f"{s.cpu_power:.0f} W" if s.cpu_power is not None else "") if x)
+                                      f"{s.cpu_power:.0f} W" if s.cpu_power is not None else "",
+                                      f"{cpu_fan[0]:.0f} RPM" if cpu_fan else "") if x)
         metric(y, "CPU", meta, f"{cl:.0f}%" if cl is not None else "–", load_state(cl),
                f"{ct:.0f}°C" if ct is not None else "", th.state_color(temp_state(ct), th.temp_normal), cl)
         y += card_h + gap
@@ -60,6 +71,8 @@ class Renderer:
             meta.append(f"{g.mem_used:.1f}/{g.mem_total:.0f} GB")
         if g and g.power is not None:
             meta.append(f"{g.power:.0f} W")
+        if g and g.fan_pct is not None:
+            meta.append(f"{g.fan_pct:.0f} %")
         gl, gt = (g.load, g.temp) if g else (None, None)
         metric(y, "GPU", " · ".join(meta), f"{gl:.0f}%" if gl is not None else "–", load_state(gl),
                f"{gt:.0f}°C" if gt is not None else "", th.state_color(temp_state(gt), th.temp_normal), gl)
@@ -101,12 +114,14 @@ class Renderer:
         if pages > 1:
             D.text(d, (W / 2, H - 22), f"{page + 1} / {pages}", 14, th.secondary, "mm", bold=False)
         D.divider(im, 62, th)
+        d = ImageDraw.Draw(im)
+        D.text(d, (W / 2, 70), f"本機 IP {self._local_ip() or '–'}", 16, th.secondary, "ma")
 
         rd = hwmon.readings(s)
         n = len(names)
         cols = 1 if n <= 5 else 2
         rows = max(1, -(-n // cols))
-        top, bottom, gap = 76, H - (40 if pages > 1 else 16), 10
+        top, bottom, gap = 100, H - (40 if pages > 1 else 16), 10
         tile_h = (bottom - top - gap * (rows - 1)) / rows
         tile_w = (W - 32 - gap * (cols - 1)) / cols
         big = 34 if cols == 2 else 48

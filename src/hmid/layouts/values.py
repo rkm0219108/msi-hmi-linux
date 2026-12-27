@@ -14,6 +14,7 @@ from datetime import datetime
 
 from ..hwmon import fmt_rate, zh_date
 from ..sensors import Sample
+from ..sensors.network import local_ip
 
 MISSING = "–"
 
@@ -24,6 +25,7 @@ def values(s: Sample, extra: dict | None = None) -> dict:
     fan = lambda role, i: s.fans[role][i] if role in s.fans else None
     v = {
         "time": s.time, "date_zh": zh_date(s.time),
+        "local_ip": local_ip(),
         "cpu_load": s.cpu_load, "cpu_temp": s.cpu_temp, "cpu_power": s.cpu_power,
         "cpu_clock": s.cpu_mhz, "cpu_ghz": s.cpu_mhz / 1000 if s.cpu_mhz else None,
         "ram_used": s.mem_used, "ram_total": s.mem_total,

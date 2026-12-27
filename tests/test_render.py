@@ -25,6 +25,15 @@ def test_multi_pages():
         assert size(r.multi(sample(), names, 0, 2))[0] == (480, 800)
 
 
+def test_multi_local_ip(monkeypatch):
+    import hmid.render.pages as pages
+
+    monkeypatch.setattr(pages, "local_ip", lambda: "192.168.1.50")
+    assert size(Renderer(2).multi(sample(), ["cpu_load", "ram_used"]))[0] == (480, 800)
+    monkeypatch.setattr(pages, "local_ip", lambda: None)      # offline: a dash
+    assert size(Renderer(2).multi(sample(), ["cpu_load", "ram_used"]))[0] == (480, 800)
+
+
 def test_fonts_per_character_class():
     from hmid.render import draw as D
     assert D.has_cjk("溫度") and not D.has_cjk("CPU")

@@ -61,6 +61,16 @@ def test_app_name():
     assert app_name("/x/my_game_2026-10-18_15-00-00.csv") == "my_game"
 
 
+def test_local_ip():
+    import ipaddress
+
+    from hmid.sensors.network import local_ip
+    ip = local_ip()
+    if ip is not None:                              # no network: None
+        a = ipaddress.ip_address(ip)
+        assert a.version == 4 and not a.is_loopback
+
+
 def test_missing_sensors():
     sn = Sensors.__new__(Sensors)
     sn.cpu = type("C", (), {"has_power": False})()

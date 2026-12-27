@@ -1,8 +1,26 @@
 from __future__ import annotations
 
+import socket
 import time
 
 from .sysfs import read
+
+
+def local_ip() -> str | None:
+    """The machine's LAN IPv4 address, if any. A UDP "connect" selects the routing
+    interface without sending any packets, so it works even without a network."""
+    for host in ("1.1.1.1", "8.8.8.8"):
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            try:
+                s.connect((host, 80))
+                ip = s.getsockname()[0]
+                return ip if not ip.startswith("127.") else None
+            finally:
+                s.close()
+        except OSError:
+            pass
+    return None
 
 
 class Network:
