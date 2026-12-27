@@ -29,6 +29,18 @@ def test_encode_without_gpu_or_game():
     assert v[5] == v[6] == v[7] == v[13] == v[10] == v[3] == 0
 
 
+def test_labels_traditional_chinese():
+    assert hwmon.SENSORS["cpu_clock"].label == "CPU 時脈"
+    assert hwmon.SENSORS["cpu_temp"].label == "CPU 溫度"
+    assert hwmon.SENSORS["pump"].label == "水泵"
+    assert hwmon.SENSORS["sys_fan"].label == "系統風扇"
+    assert hwmon.SENSORS["upload"].label == "上傳"
+    assert hwmon.SENSORS["download"].label == "下載"
+    assert hwmon.SENSORS["ram_used"].label == "記憶體"
+    assert hwmon.SENSORS["cpu_power"].label == "CPU 功耗"
+    assert hwmon.SENSORS["gpu_power"].label == "GPU 功耗"
+
+
 def test_select_modes():
     assert hwmon.select(None, "multi") == hwmon.MULTI_DEFAULT
     lst = hwmon.select(None, "list")

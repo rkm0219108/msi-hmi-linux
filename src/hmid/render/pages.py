@@ -30,7 +30,7 @@ class Renderer:
         im = self._canvas()
         d = ImageDraw.Draw(im)
         D.text(d, (W / 2, 14), time.strftime("%H:%M", s.time), 86, th.primary, "ma", spacing=-1)
-        D.text(d, (W / 2, 116), time.strftime("%a %d %b", s.time), 22, th.secondary, "ma", bold=False)
+        D.text(d, (W / 2, 116), hwmon.zh_date(s.time), 22, th.secondary, "ma", bold=False)
         D.divider(im, 158, th)
 
         card_h, net_h, gap, y = 148, 128, 12, 174
@@ -61,12 +61,12 @@ class Renderer:
         if g and g.power is not None:
             meta.append(f"{g.power:.0f} W")
         gl, gt = (g.load, g.temp) if g else (None, None)
-        metric(y, "GPU", " · ".join(meta), f"{gl:.0f}%" if gl is not None else "n/a", load_state(gl),
+        metric(y, "GPU", " · ".join(meta), f"{gl:.0f}%" if gl is not None else "–", load_state(gl),
                f"{gt:.0f}°C" if gt is not None else "", th.state_color(temp_state(gt), th.temp_normal), gl)
         y += card_h + gap
 
         mp = 100 * s.mem_used / s.mem_total if s.mem_total else None
-        metric(y, "MEMORY", f"of {s.mem_total:.0f} GB", f"{s.mem_used:.1f} GB", load_state(mp),
+        metric(y, "記憶體", f"共 {s.mem_total:.0f} GB", f"{s.mem_used:.1f} GB", load_state(mp),
                f"{mp:.0f}%" if mp is not None else "", th.secondary, mp)
         y += card_h + gap
 
@@ -74,7 +74,7 @@ class Renderer:
         d = ImageDraw.Draw(im)
         if s.game:                              # a game runs with MangoHud: FPS instead of network
             gm = s.game
-            D.text(d, (px, y + 16), "GAME", 20, th.header)
+            D.text(d, (px, y + 16), "遊戲", 20, th.header)
             app = gm.app if len(gm.app) <= 22 else gm.app[:21] + "…"
             D.text(d, (right, y + 19), app, 17, th.secondary, "ra", bold=False)
             fps = f"{gm.fps:.0f}"
@@ -83,10 +83,10 @@ class Renderer:
             if gm.frametime is not None:
                 D.text(d, (right, y + 64), f"{gm.frametime:.1f} ms", 30, th.primary, "ra")
         else:
-            D.text(d, (px, y + 16), "NETWORK", 20, th.header)
+            D.text(d, (px, y + 16), "網路", 20, th.header)
             col2 = W / 2 + 6
-            D.text(d, (px, y + 54), "DOWN", 16, th.secondary, bold=False)
-            D.text(d, (col2, y + 54), "UP", 16, th.secondary, bold=False)
+            D.text(d, (px, y + 54), "下載", 16, th.secondary, bold=False)
+            D.text(d, (col2, y + 54), "上傳", 16, th.secondary, bold=False)
             D.text(d, (px, y + 78), fmt_rate(s.net_down), 30, th.primary)
             D.text(d, (col2, y + 78), fmt_rate(s.net_up), 30, th.primary)
         return D.to_png(im)
@@ -96,7 +96,7 @@ class Renderer:
         th = self.theme
         im = self._canvas()
         d = ImageDraw.Draw(im)
-        D.text(d, (24, 22), "HARDWARE MONITOR", 20, th.header, spacing=1)
+        D.text(d, (24, 22), "硬體監控", 20, th.header)
         D.text(d, (W - 24, 18), time.strftime("%H:%M", s.time), 26, th.primary, "ra")
         if pages > 1:
             D.text(d, (W / 2, H - 22), f"{page + 1} / {pages}", 14, th.secondary, "mm", bold=False)

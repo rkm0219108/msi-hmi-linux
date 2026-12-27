@@ -13,60 +13,109 @@ from . import theme as T
 
 S = 2
 
-_FONT_PATHS = {
-    True: ["/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", "/usr/share/fonts/noto/NotoSans-Bold.ttf",
-           "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"],
-    False: ["/usr/share/fonts/TTF/DejaVuSans.ttf", "/usr/share/fonts/noto/NotoSans-Regular.ttf",
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"],
+# English letters, digits and punctuation use Ubuntu Mono (variable font, weight 400-700);
+# DejaVu Sans stays as a fallback on systems without it.
+_LATIN_FONT_PATHS = {
+    True: ["/usr/share/fonts/truetype/ubuntu/UbuntuMono[wght].ttf", "/usr/share/fonts/truetype/ubuntu/UbuntuMono-B.ttf",
+           "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"],
+    False: ["/usr/share/fonts/truetype/ubuntu/UbuntuMono[wght].ttf", "/usr/share/fonts/truetype/ubuntu/UbuntuMono-R.ttf",
+            "/usr/share/fonts/TTF/DejaVuSans.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"],
+}
+_LATIN_WEIGHT = {True: 700, False: 400}
+# Chinese uses Zhuque Fangsong (朱雀仿宋); Noto Sans CJK (TC face, its glyph variants match the
+# Traditional-Chinese labels) stays as a fallback if it isn't installed.
+_ZHUQUE = "ZhuqueFangsong.ttf"
+_CJK_FONT_PATHS = {
+    True: [os.path.expanduser(f"~/.local/share/fonts/{_ZHUQUE}"), f"/usr/share/fonts/opentype/zhuque/{_ZHUQUE}",
+           f"/usr/local/share/fonts/{_ZHUQUE}", "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"],
+    False: [os.path.expanduser(f"~/.local/share/fonts/{_ZHUQUE}"), f"/usr/share/fonts/opentype/zhuque/{_ZHUQUE}",
+            f"/usr/local/share/fonts/{_ZHUQUE}", "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"],
 }
 _fonts: dict = {}
+_cjk_index: dict = {}
 
 
-def font(size: int, bold: bool = True):
-    """Font at 1x size (scaled by S internally)."""
-    key = (int(size * S), bold)
-    if key not in _fonts:
-        path = next((p for p in _FONT_PATHS[bold] if os.path.exists(p)), None)
-        if not path:
+def has_cjk(txt: str) -> bool:
+    """True if any character needs the Chinese font (CJK ideographs and fullwidth punctuation)."""
+    return any(0x2E80 <= ord(c) <= 0x9FFF or 0xF900 <= ord(c) <= 0xFAFF
+               or 0x3000 <= ord(c) <= 0x303F or 0xFF00 <= ord(c) <= 0xFFEF for c in txt)
+
+
+def _cjk_face_index(path: str) -> int:
+    """Face index of the Traditional-Chinese variant in a Noto CJK collection (0 = first face)."""
+    if path not in _cjk_index:
+        for i in range(8):
             try:
-                path = subprocess.run(["fc-match", "-f", "%{file}", "sans:bold" if bold else "sans"],
+                family = ImageFont.truetype(path, 16, i).getname()[0]
+            except OSError:
+                i = 0
+                break
+            if family.endswith(" TC"):
+                break
+        _cjk_index[path] = i
+    return _cjk_index[path]
+
+
+def font(size: int, bold: bool = True, txt: str = ""):
+    """Font at 1x size (scaled by S internally): Ubuntu Mono for Latin text, Zhuque Fangsong for CJK.
+    Mixed strings are drawn character by character, each in the font of its class."""
+    cjk = has_cjk(txt)
+    key = (int(size * S), bold, cjk)
+    if key not in _fonts:
+        paths = _CJK_FONT_PATHS[bold] if cjk else _LATIN_FONT_PATHS[bold]
+        path = next((p for p in paths if os.path.exists(p)), None)
+        if not path:
+            query = "Zhuque Fangsong" if cjk else "Ubuntu Mono"
+            try:
+                path = subprocess.run(["fc-match", "-f", "%{file}", query],
                                       capture_output=True, text=True, timeout=2).stdout.strip() or None
             except (OSError, subprocess.SubprocessError):
                 path = None
-        _fonts[key] = ImageFont.truetype(path, key[0]) if path else ImageFont.load_default()
+        if not path:
+            _fonts[key] = ImageFont.load_default()
+            return _fonts[key]
+        f = ImageFont.truetype(path, key[0], _cjk_face_index(path) if cjk else 0)
+        if not cjk:
+            try:
+                f.set_variation_by_axes([_LATIN_WEIGHT[bold]])
+            except (ValueError, OSError):
+                pass                            # not a variable font: keep its default instance
+        _fonts[key] = f
     return _fonts[key]
 
 
 def text_width(txt: str, size: int, bold: bool = True) -> float:
-    return font(size, bold).getlength(txt) / S
+    return sum(font(size, bold, c).getlength(c) for c in txt) / S
 
 
 def text(d, xy, txt, size, fill, anchor="la", bold=True, spacing=0):
-    """Text at 1x coordinates with optional letter spacing (px)."""
+    """Text at 1x coordinates with optional letter spacing (px); each character in its own font."""
     x, y = xy[0] * S, xy[1] * S
-    f = font(size, bold)
-    if not spacing:
-        d.text((x, y), txt, font=f, fill=fill, anchor=anchor)
-        return
-    widths = [f.getlength(c) for c in txt]
+    widths = [font(size, bold, c).getlength(c) for c in txt]
     total = sum(widths) + spacing * S * (len(txt) - 1)
     if anchor[0] == "m":
         x -= total / 2
     elif anchor[0] == "r":
         x -= total
     for c, w in zip(txt, widths):
-        d.text((x, y), c, font=f, fill=fill, anchor="l" + anchor[1])
+        d.text((x, y), c, font=font(size, bold, c), fill=fill, anchor="l" + anchor[1])
         x += w + spacing * S
 
 
 def text_unit(d, x, y, value, size, fill, unit, unit_size, unit_fill, gap=4, bold=True):
     """A number with its unit after it, both on the same baseline (y = top of the number)."""
-    f = font(size, bold)
-    base = y * S + f.getmetrics()[0]                 # ascent: top -> baseline
-    d.text((x * S, base), value, font=f, fill=fill, anchor="ls")
+    base = y * S + font(size, bold, value).getmetrics()[0]        # ascent: top -> baseline
+    cx = x * S
+    for c in value:
+        f = font(size, bold, c)
+        d.text((cx, base), c, font=f, fill=fill, anchor="ls")
+        cx += f.getlength(c)
     if unit:
-        ux = x * S + f.getlength(value) + gap * S
-        d.text((ux, base), unit, font=font(unit_size, False), fill=unit_fill, anchor="ls")
+        ux = cx + gap * S
+        for c in unit:
+            f = font(unit_size, False, c)
+            d.text((ux, base), c, font=f, fill=unit_fill, anchor="ls")
+            ux += f.getlength(c)
 
 
 def bar(im, x, y, w, pct, state, th: T.Theme, color=None):

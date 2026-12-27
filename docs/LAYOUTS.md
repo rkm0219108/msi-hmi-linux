@@ -176,6 +176,7 @@ Sunday 18 October. A value without a reading shows as `–`.
 | Name | |
 |---|---|
 | `time` | current time; format with `strftime` codes, e.g. `{time:%H:%M}` |
+| `date_zh` | current date in Traditional Chinese, e.g. `12月20日 週日` |
 | `cpu_load` `cpu_temp` `cpu_power` `cpu_clock` `cpu_ghz` | % · °C · W · MHz · GHz |
 | `gpu_load` `gpu_temp` `gpu_power` `gpu_power_limit` `gpu_clock` `gpu_fan_pct` `vram_used` `vram_total` | % · °C · W · W (TDP) · MHz · % · GB · GB |
 | `ram_used` `ram_total` `ram_pct` `ram_clock` | GB · GB · % · MHz |

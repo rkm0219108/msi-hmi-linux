@@ -19,27 +19,27 @@ class Sensor:
 
 
 SENSORS: dict[str, Sensor] = {
-    "cpu_clock":   Sensor(0, "CPU CLOCK", "MHz"),
-    "cpu_load":    Sensor(1, "CPU LOAD", "%"),
-    "cpu_temp":    Sensor(2, "CPU TEMP", "°C"),
-    "cpu_fan":     Sensor(3, "CPU FAN", "RPM"),
-    "pump":        Sensor(4, "PUMP", "RPM"),
-    "gpu_clock":   Sensor(5, "GPU CLOCK", "MHz"),
-    "gpu_load":    Sensor(6, "GPU LOAD", "%"),
-    "gpu_temp":    Sensor(7, "GPU TEMP", "°C"),
-    "gpu_fan":     Sensor(8, "GPU FAN", "RPM"),
-    "ram_clock":   Sensor(9, "RAM CLOCK", "MHz"),
+    "cpu_clock":   Sensor(0, "CPU 時脈", "MHz"),
+    "cpu_load":    Sensor(1, "CPU 負載", "%"),
+    "cpu_temp":    Sensor(2, "CPU 溫度", "°C"),
+    "cpu_fan":     Sensor(3, "CPU 風扇", "RPM"),
+    "pump":        Sensor(4, "水泵", "RPM"),
+    "gpu_clock":   Sensor(5, "GPU 時脈", "MHz"),
+    "gpu_load":    Sensor(6, "GPU 負載", "%"),
+    "gpu_temp":    Sensor(7, "GPU 溫度", "°C"),
+    "gpu_fan":     Sensor(8, "GPU 風扇", "RPM"),
+    "ram_clock":   Sensor(9, "RAM 時脈", "MHz"),
     "fps":         Sensor(10, "FPS", ""),
-    "vrm_temp":    Sensor(11, "VRM TEMP", "°C"),
-    "cpu_fan_pct": Sensor(12, "CPU FAN", "%"),
-    "gpu_fan_pct": Sensor(13, "GPU FAN", "%"),
-    "sys_fan":     Sensor(14, "SYSTEM FAN", "RPM"),
-    "sys_fan_pct": Sensor(15, "SYSTEM FAN", "%"),
-    "upload":      Sensor(None, "UPLOAD", ""),        # list mode: network page
-    "download":    Sensor(None, "DOWNLOAD", ""),      # list mode: network page
-    "ram_used":    Sensor(None, "MEMORY", "GB"),
-    "cpu_power":   Sensor(None, "CPU POWER", "W"),
-    "gpu_power":   Sensor(None, "GPU POWER", "W"),
+    "vrm_temp":    Sensor(11, "VRM 溫度", "°C"),
+    "cpu_fan_pct": Sensor(12, "CPU 風扇", "%"),
+    "gpu_fan_pct": Sensor(13, "GPU 風扇", "%"),
+    "sys_fan":     Sensor(14, "系統風扇", "RPM"),
+    "sys_fan_pct": Sensor(15, "系統風扇", "%"),
+    "upload":      Sensor(None, "上傳", ""),          # list mode: network page
+    "download":    Sensor(None, "下載", ""),          # list mode: network page
+    "ram_used":    Sensor(None, "記憶體", "GB"),
+    "cpu_power":   Sensor(None, "CPU 功耗", "W"),
+    "gpu_power":   Sensor(None, "GPU 功耗", "W"),
 }
 NETWORK = ("upload", "download")
 SLOTS = sorted((n for n, s in SENSORS.items() if s.slot is not None), key=lambda n: SENSORS[n].slot)
@@ -117,6 +117,11 @@ def fmt_rate(bps) -> str:
     if bps >= 1e3:
         return f"{bps / 1e3:.0f} KB/s"
     return f"{bps:.0f} B/s"
+
+
+def zh_date(t) -> str:
+    """time.struct_time -> "12月20日 週日" (Traditional Chinese date; tm_wday: 0 = Monday)."""
+    return f"{t.tm_mon}月{t.tm_mday}日 週{'一二三四五六日'[t.tm_wday]}"
 
 
 def load_state(pct, warn=65, crit=85):

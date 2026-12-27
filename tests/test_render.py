@@ -1,4 +1,5 @@
 import io
+import os
 
 from PIL import Image
 from test_hwmon import sample
@@ -22,6 +23,18 @@ def test_multi_pages():
     r = Renderer(1)
     for names in (hwmon.MULTI_DEFAULT, ["cpu_load", "ram_used"], list(hwmon.SENSORS)[:12]):
         assert size(r.multi(sample(), names, 0, 2))[0] == (480, 800)
+
+
+def test_fonts_per_character_class():
+    from hmid.render import draw as D
+    assert D.has_cjk("溫度") and not D.has_cjk("CPU")
+    mono = "/usr/share/fonts/truetype/ubuntu/UbuntuMono[wght].ttf"
+    if os.path.exists(mono):
+        assert "Ubuntu Mono" in D.font(20, True, "CPU").getname()[0]
+    zhuque = (os.path.expanduser("~/.local/share/fonts/ZhuqueFangsong.ttf"),
+              "/usr/share/fonts/opentype/zhuque/ZhuqueFangsong.ttf")
+    if any(os.path.exists(p) for p in zhuque):
+        assert "Fangsong" in D.font(20, True, "溫度").getname()[0]
 
 
 def test_game_card_changes_page():
