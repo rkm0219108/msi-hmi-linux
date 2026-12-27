@@ -96,6 +96,7 @@ class Service:
         self.picked_dynamic = False
         self.last_real_touch = 0.0
         self.last_in = 0.0
+        self.loop_heartbeat = 0.0     # monotonic time of the last main-loop iteration (watchdog)
         self.reply_misses = 0
         self._sample = None              # (time, Sample) cache shared by overlay and values
         self.game = None                 # running game (MangoHud), checked every GAME_CHECK s
@@ -438,6 +439,7 @@ class Service:
             time.sleep(1)
             return
         self.connected = True
+        self.loop_heartbeat = time.monotonic()
         log("panel connected")
         threading.Thread(target=self.reader, daemon=True, name="reader").start()
         time.sleep(1.0)
@@ -449,6 +451,7 @@ class Service:
                 log("startup failed:", e)
         t_poll = t_sync = t_draw = t_vals = t_game = time.time()
         while self.connected and not self.stop.is_set():
+            self.loop_heartbeat = time.monotonic()
             self.stop.wait(0.2)
             now = time.time()
             try:
@@ -526,9 +529,25 @@ class Service:
                 log("port cycle failed:", e)
         self.menu_open = False
 
+    def watchdog(self):
+        """Last line of defense: if the session loop stops iterating (e.g. a thread
+        parked in a timed wait the kernel never wakes), exit so systemd restarts
+        us. Deliberately sleeps with time.sleep() (clock_nanosleep), a different
+        kernel wait path than the Event.wait (futex) the loop it watches uses."""
+        while not self.stop.is_set():
+            time.sleep(5)
+            if self.stop.is_set():
+                return
+            if self.connected and not self.frozen:
+                age = time.monotonic() - self.loop_heartbeat
+                if age > 30:
+                    log(f"main loop stalled for {age:.0f} s - exiting so systemd can restart the service")
+                    os._exit(1)
+
     def run(self):
         threading.Thread(target=self.serve_control, daemon=True, name="control").start()
         threading.Thread(target=self.start_lights, daemon=True, name="lights").start()
+        threading.Thread(target=self.watchdog, daemon=True, name="watchdog").start()
         while not self.stop.is_set():
             try:
                 self.session()

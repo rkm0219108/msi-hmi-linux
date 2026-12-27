@@ -8,6 +8,8 @@
   above the tiles on the multi screen.
 - CPU fan speed (RPM) and GPU fan speed (%) are shown in the CPU and GPU
   card metadata.
+- The daemon now exits (so systemd restarts it) if its main loop stops
+  iterating.
 
 ## 0.2.0
 

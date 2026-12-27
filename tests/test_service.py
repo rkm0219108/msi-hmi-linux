@@ -408,3 +408,36 @@ def test_hmictl_edits_the_file_and_reloads(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("os.geteuid", lambda: 1000)
     assert main_ctl(["set", "proxy", "socks5h://h:1"]) == 1
     assert "sudo" in capsys.readouterr().err
+
+
+def test_watchdog_exits_when_the_main_loop_stalls(svc, monkeypatch):
+    """If the session loop stops iterating (a thread parked in a timed wait the
+    kernel never wakes), the watchdog exits so systemd can restart the service."""
+    import time
+    import hmid.daemon.service as mod
+    svc.loop_heartbeat = time.monotonic() - 40     # loop silent for 40 s (> 30 s threshold)
+
+    class Exited(Exception):
+        pass
+
+    monkeypatch.setattr(mod.os, "_exit", lambda code: (_ for _ in ()).throw(Exited))
+    with pytest.raises(Exited):
+        svc.watchdog()
+
+
+def test_watchdog_stays_quiet_while_the_loop_runs(svc, monkeypatch):
+    import time
+    svc.loop_heartbeat = time.monotonic()           # fresh: the loop is alive
+
+    class Exited(Exception):
+        pass
+
+    import hmid.daemon.service as mod
+    monkeypatch.setattr(mod.os, "_exit", lambda code: (_ for _ in ()).throw(Exited))
+    calls = {"n": 0}
+    def is_set():
+        calls["n"] += 1
+        return calls["n"] > 3                        # let a few rounds run, then stop it
+    monkeypatch.setattr(svc.stop, "is_set", is_set)
+    svc.watchdog()                                   # must return quietly, never exit
+    assert calls["n"] >= 2
