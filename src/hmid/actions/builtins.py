@@ -142,11 +142,28 @@ class Lights:
 
     def __call__(self, item: int, color: str | None = None):
         color = color or self.colors.get(item)
+        self._usb_reset()
         self._ml().apply(item, color)
         self.current = item
         self.log(f"  lights: {items.name(item)}" + (f" #{color}" if color else ""))
         if item == items.MYSTIC_CPU_TEMP and self.temp_source:
             threading.Thread(target=self._follow_cpu_temp, daemon=True).start()
+
+    def _usb_reset(self):
+        """Unfreeze a stuck LED engine before (re)applying.
+
+        The controller can freeze: it keeps accepting the effect writes but never
+        re-renders, so the light stays on the previous effect. A USB reset is the only
+        reliable unfreeze and needs root, so it goes via hmid-helper (a no-op when the
+        controller is absent, e.g. in tests)."""
+        from ..lighting.mystic import VID, PID, find_node
+        if not find_node():
+            return
+        from .. import privileged
+        try:
+            self.log("  lights: usb-reset ->", privileged.call("usb-reset", f"{VID}:{PID}", timeout=15))
+        except Exception as e:
+            self.log("  lights: USB reset failed:", e)
 
     def _follow_cpu_temp(self):
         from ..lighting.mystic import temp_color

@@ -16,7 +16,7 @@ import os
 import socket
 
 SOCKET = "/run/hmid-helper/helper.sock"
-OPS = ("action", "alarm-stop", "source", "drop-caches", "ram-clock", "usb-cycle", "cpu-energy")
+OPS = ("action", "alarm-stop", "source", "drop-caches", "ram-clock", "usb-cycle", "usb-reset", "cpu-energy")
 
 
 class HelperError(OSError):

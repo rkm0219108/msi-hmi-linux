@@ -10,11 +10,14 @@ import base64
 import json
 import os
 import pwd
+import shutil
 import socket
 import socketserver
 import struct
+import subprocess
 import sys
 import threading
+import time
 
 from .privileged import OPS, SOCKET
 
@@ -74,6 +77,63 @@ def run_source(layout_path: str, name: str) -> bytes:
     return Source(name, spec, allow_commands=True, log=log).fetch_local()
 
 
+def _usb_device(vid: str, pid: str) -> str | None:
+    """sysfs dir of the USB device (e.g. /sys/bus/usb/devices/1-12) or None."""
+    want = (vid.lower(), pid.lower())
+    base = "/sys/bus/usb/devices"
+    try:
+        entries = os.listdir(base)
+    except OSError:
+        return None
+    for e in entries:
+        if ":" in e:                       # interface (1-12:1.0), not a device (1-12)
+            continue
+        d = os.path.join(base, e)
+        try:
+            v = open(d + "/idVendor").read().strip().lower()
+            p = open(d + "/idProduct").read().strip().lower()
+        except OSError:
+            continue
+        if (v, p) == want:
+            return d
+    return None
+
+
+def usb_reset(vidpid: str, log=print) -> str:
+    """USB-reset one device (root): unfreezes hardware that accepts writes but stops
+    acting on them. Prefer a USB port reset, else a driver unbind/bind; wait for the
+    device to re-enumerate."""
+    vid, _, pid = vidpid.lower().partition(":")
+    if shutil.which("usbreset"):
+        try:
+            subprocess.run(["usbreset", vidpid], check=True, capture_output=True, timeout=5)
+            for _ in range(40):
+                if _usb_device(vid, pid):
+                    return "ok"
+                time.sleep(0.25)
+            return "device did not reappear"
+        except (subprocess.SubprocessError, OSError) as e:
+            log(f"usbreset {vidpid} failed: {e}")
+    dev = _usb_device(vid, pid)
+    if not dev:
+        return f"device {vidpid} not found"
+    name = os.path.basename(dev)
+    drv = os.path.realpath(os.path.join(dev, "driver"))
+    try:
+        with open(drv + "/unbind", "w") as f:
+            f.write(name)
+        time.sleep(0.3)
+        with open(drv + "/bind", "w") as f:
+            f.write(name)
+    except OSError as e:
+        return f"sysfs reset failed: {e}"
+    for _ in range(40):
+        if _usb_device(vid, pid):
+            return "ok"
+        time.sleep(0.25)
+    return "device did not reappear"
+
+
 def do(op: str, args: list[str]):
     if op == "action":
         return run_action(int(args[0]))
@@ -92,6 +152,8 @@ def do(op: str, args: list[str]):
     if op == "usb-cycle":
         from .panel import recovery
         return recovery.cycle_port(log)
+    if op == "usb-reset":
+        return usb_reset(args[0], log)
     if op == "cpu-energy":
         from .sensors.cpu import RAPL
         with open(RAPL) as f:
