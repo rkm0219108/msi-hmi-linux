@@ -88,7 +88,9 @@ class Alarm:
         end = t0 + self.MAX_SECONDS
         try:
             while snd and not stop.is_set() and time.time() < end:
-                proc = self.session.run(f"exec paplay {snd} 2>/dev/null || exec pw-play {snd}", wait=False)
+                # No `exec`: it would abort the shell when the first player is missing,
+                # skipping the fallback (exit 127).
+                proc = self.session.run(f"paplay {snd} 2>/dev/null || pw-play {snd}", wait=False)
                 if proc is None:
                     break
                 self._proc = proc
