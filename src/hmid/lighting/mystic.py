@@ -4,7 +4,7 @@ The controller takes one 185-byte HID feature report (ID 0x52) holding all LED z
 (the layout OpenRGB uses for MSI boards; OpenRGB does not know this product ID).
 Effect bytes were taken from MSI Center's own writes, so we send exactly what MSI sends:
   * basic effects (steady, breathing, flashing, double flashing) change bytes 11-63
-    (five zones),
+    (five zones) and clear the animated zone (bytes 74 and 82: effect + control),
   * animated effects (rainbow, meteor, marquee, ...) change bytes 74-83 (one zone).
 Each change is read-modify-write. Byte 184 ("save to flash") is always 0.
 """
@@ -18,6 +18,7 @@ VID, PID = "1462", "931B"
 REPORT, SIZE = 0x52, 185
 BASIC_SLICE, STRIP_SLICE = (11, 64), (74, 84)
 EFFECT_OFFSETS = (11, 21, 31, 42, 53, 74)          # effect byte of each zone used
+STRIP_EFFECT = 74                                  # animated zone: which effect is selected
 STRIP_CONTROL = 82                                 # animated zone: 00 = off/basic, 0f/8f = animated
 SAVE_BYTE = 184
 
@@ -126,7 +127,12 @@ def apply_effect(buf: bytearray, item: int, color: str | None = None) -> bytearr
         buf[a:b] = bytes.fromhex(data)
         if group == "basic":
             # MSI's basic-effect writes always switch the animated zone off,
-            # otherwise e.g. Rainbow keeps overriding the new effect
+            # otherwise e.g. Rainbow keeps overriding the new effect. The effect
+            # byte must be cleared as well: the panel remembers its last
+            # panel-selected animation (e.g. Meteor) and re-enables it a few
+            # seconds later whenever that code is still on the zone while the
+            # control byte says off (observed on the field, 2027-01-01).
+            buf[STRIP_EFFECT] = 0x00
             buf[STRIP_CONTROL] = 0x00
         if color:
             _set_color(buf, EFFECT_OFFSETS[:5] if group == "basic" else EFFECT_OFFSETS[5:],

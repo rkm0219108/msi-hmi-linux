@@ -18,6 +18,17 @@ def test_steady_tiffany_disables_animated_zone():
     assert out[M.STRIP_CONTROL] == 0 and out[M.SAVE_BYTE] == 0
 
 
+def test_basic_effect_clears_panel_remembered_strip_effect():
+    # The panel remembers its last panel-selected animation (here: Meteor on byte 74)
+    # and re-enables it seconds later whenever that code stays on the zone while the
+    # control byte says off. Basic effects must clear the effect byte as well.
+    before = report()
+    before[74] = 0x07
+    for item in (82, 83, 84, 85):
+        out = M.apply_effect(before, item)
+        assert out[74] == 0 and out[M.STRIP_CONTROL] == 0
+
+
 def test_rainbow_only_touches_strip():
     before = report()
     out = M.apply_effect(before, 92)
