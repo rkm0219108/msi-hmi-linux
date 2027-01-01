@@ -171,15 +171,20 @@ def run_reader(svc, fake, events, clock):
 
 def test_taps_in_menu_and_ignored_on_our_screen(svc, fake):
     # real log: menu open, tap -> item jumps to the button, falls back to 0 ~2 s later;
-    # flag stays 0. Then the panel is back on our screen and changes to 90 by itself.
+    # flag stays 0. Then the panel is back on our screen and changes to 40 by itself.
     svc.menu_open = True
     taps, logs = run_reader(svc, fake, [ev(0), ev(40), ev(0), ev(41), ev(0)],
                             [0, 0, 1, 1, 3, 3, 6, 6, 8, 8])
     assert taps == [40, 41]
     svc.connected, svc.menu_open = True, False         # panel went back to our screen
-    taps, logs = run_reader(svc, fake, [ev(0), ev(90)], [0, 0, 6, 6])
+    taps, logs = run_reader(svc, fake, [ev(0), ev(40)], [0, 0, 6, 6])
     assert taps == [] and svc.menu_open                # treated as the menu opening
     assert any("no action" in str(m) for m in logs)
+    # Mystic Light items are the exception (like the alarm): the tap already names
+    # the effect the user wants, so it applies even on the tap that opens the menu.
+    svc.connected, svc.menu_open = True, False
+    taps, _ = run_reader(svc, fake, [ev(0), ev(90)], [0, 0, 6, 6])
+    assert taps == [90]
 
 
 def test_menu_screen_taps_count_at_once(svc, fake):

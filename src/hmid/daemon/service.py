@@ -394,7 +394,9 @@ class Service:
         is up, an item change is the tap that opens the menu - or the panel changing the item
         by itself (seen when it leaves a page after its idle timeout) - so no action runs.
         Exception: item 70 (CountdownTimer_Alarm) is only ever reported when the panel's
-        countdown reaches zero, so it always runs, even right after the panel left a page."""
+        countdown reaches zero, and the Mystic Light items (80-100) select an effect the
+        user already asked for - neither waits for a second tap, so both always run,
+        even right after the panel left a page."""
         last_item = last_raw = None
         debug = self.conf["debug_events"]
         while self.connected and not self.stop.is_set():
@@ -421,7 +423,7 @@ class Service:
             if changed or ev.flag == 1:
                 self.last_real_touch = now
             if not self.sleeping and changed and ev.item != 0:
-                if self.menu_open or ev.item == items.ALARM:
+                if self.menu_open or ev.item == items.ALARM or ev.item in items.MYSTIC_RANGE:
                     self.actions.handle(ev.item)
                 else:
                     log(f"panel menu opened (item {items.name(ev.item)} ({ev.item}) - no action)")
