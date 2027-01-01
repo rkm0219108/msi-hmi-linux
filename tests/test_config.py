@@ -38,7 +38,7 @@ def test_choices_go_to_the_state_file(tmp_path):
     config.save_state(c, st)
     assert json.loads(p.read_text()) == {"fan_map": {"cpu_fan": "fan2"}, "brightness": 10}   # untouched
     assert json.loads(open(st).read()) == {"screen": "clock", "brightness": 70, "hwmon_mode": "list",
-                                           "theme": "monokai"}
+                                           "theme": "monokai", "light_on_start": 92}
     again = config.load(str(p))
     assert again["brightness"] == 70 and again["screen"] == "clock"           # state wins
     config.forget_state("brightness", st)

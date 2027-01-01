@@ -183,3 +183,10 @@ with `HIDIOCGFEATURE`, change it, then write it with `HIDIOCSFEATURE`.
   1a rainbow, 1b visor, 24 stack, 26 MSI default.
 
 The exact bytes for every panel item are in `src/hmid/lighting/mystic.py`.
+
+**The panel is the master of the animated zone (observed 2027-01-01).** It remembers the
+light state it last confirmed and re-asserts it over its internal link every ~20–120 s,
+overwriting host-applied effects (detaching the panel's USB stops it; it does not touch the
+basic-effect zones). Re-sending the connect handshake messages (or a USB re-attach of the
+panel) makes the panel re-adopt the controller's current state as its own, so hmid sends
+the handshake after every effect apply (`Service._lights_resync`).

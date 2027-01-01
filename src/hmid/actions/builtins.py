@@ -125,13 +125,18 @@ class Alarm:
 
 
 class Lights:
-    """Mystic Light items 80-100. Item 89 (CPU temperature) keeps updating the colour."""
+    """Mystic Light items 80-100. Item 89 (CPU temperature) keeps updating the colour.
 
-    def __init__(self, colors=None, log=print, temp_source=None, factory=None):
+    `on_applied` is called after a successful apply: the panel re-asserts the light state
+    it last confirmed, so the service uses it to make the panel re-adopt the effect that
+    was just applied (the handshake; see Service._lights_resync)."""
+
+    def __init__(self, colors=None, log=print, temp_source=None, factory=None, on_applied=None):
         self.colors = {int(k): v for k, v in (colors or {}).items()}
         self.log = log
         self.temp_source = temp_source          # callable -> CPU degC or None
         self.factory = factory
+        self.on_applied = on_applied            # callback(item) after a successful apply
         self.current = None
 
     def _ml(self):
@@ -146,8 +151,17 @@ class Lights:
         self._ml().apply(item, color)
         self.current = item
         self.log(f"  lights: {items.name(item)}" + (f" #{color}" if color else ""))
+        self._resync(item)
         if item == items.MYSTIC_CPU_TEMP and self.temp_source:
             threading.Thread(target=self._follow_cpu_temp, daemon=True).start()
+
+    def _resync(self, item):
+        """Make the panel re-adopt the light state we just set (see on_applied)."""
+        if self.on_applied:
+            try:
+                self.on_applied(item)
+            except Exception as e:
+                self.log("  lights: resync failed:", e)
 
     def _usb_reset(self):
         """Unfreeze a stuck LED engine before (re)applying.
@@ -174,6 +188,7 @@ class Lights:
                 try:
                     ml.cpu_temp_color(t)
                     last = temp_color(t)
+                    self._resync(items.MYSTIC_CPU_TEMP)
                 except OSError as e:
                     self.log("  lights: cpu temp colour failed:", e)
                     return

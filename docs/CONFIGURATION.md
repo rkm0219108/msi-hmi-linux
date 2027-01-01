@@ -98,7 +98,7 @@ The default multi set is: `fps cpu_load cpu_temp cpu_clock cpu_fan gpu_load gpu_
 
 | Key | Default | |
 |---|---|---|
-| `light_on_start` | `92` | effect item applied when the service starts (92 = Rainbow); `null` keeps the current effect |
+| `light_on_start` | `92` | effect item applied when the service starts (92 = Rainbow); `null` keeps the current effect. Choosing a light at runtime (panel tap or `hmictl light`) saves it to the state file and it is applied at the next start, overriding this value; `hmictl unset light_on_start` lets this value decide again |
 | `light_colors` | `{"82": "0ABAB5"}` | colour per effect item: 82 Steady, 83 Breathing, 84 Flashing, 85 Double flashing |
 
 ## Network

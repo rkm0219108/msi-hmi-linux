@@ -113,7 +113,8 @@ class Service:
         self.layout_renderer = LayoutRenderer(c["theme"])
         self.actions = Actions(c["touch_actions"], log=log, send_msg=self._send_msg,
                                light_colors=c["light_colors"], cpu_temp=self.sensors.cpu.temp,
-                               on_theme=lambda d: self.set_theme(T.step(self.conf["theme"], d)))
+                               on_theme=lambda d: self.set_theme(T.step(self.conf["theme"], d)),
+                               on_lights=self._lights_resync)
         miss = missing_tools()
         if miss:
             log("touch actions: optional tools not installed:", ", ".join(miss))
@@ -233,6 +234,23 @@ class Service:
         with self.lock:
             if self.connected:
                 self.panel.msg(text)
+
+    def _lights_resync(self, item):
+        """Make the panel adopt the light effect we just applied, and keep the choice.
+
+        The panel remembers the light state it last confirmed and re-asserts it over its
+        internal link every ~20-120 s (observed on the field), so an applied effect
+        "drifts" back to the panel's remembered one. Re-sending the connect handshake
+        makes the panel re-adopt the controller's current state as its own (verified
+        2027-01-01), which stops the re-assertions. The choice goes to the state file
+        too, so the next start applies the user's last light (start_lights)."""
+        with self.lock:
+            if self.connected:
+                self.panel.handshake(self.conf["menu_user_scenario"], self.conf["menu_mystic_light"])
+        if self.conf.get("light_on_start") != item:
+            self.conf["light_on_start"] = item
+            config.save_state(self.conf, self.state_path, warn=log)
+        log("  lights: panel resync")
 
     # ---- screens -------------------------------------------------------------------------
     def show_screen(self, name=None):

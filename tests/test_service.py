@@ -3,10 +3,12 @@ hardware paths (these sequences were found by comparing with MSI Center)."""
 import json
 import os
 import struct
+import time
 
 import pytest
 from test_hwmon import sample
 
+from hmid.actions import items
 from hmid.daemon.service import Service
 from hmid.panel import protocol as P
 from hmid.panel.device import Panel
@@ -185,6 +187,67 @@ def test_taps_in_menu_and_ignored_on_our_screen(svc, fake):
     svc.connected, svc.menu_open = True, False
     taps, _ = run_reader(svc, fake, [ev(0), ev(90)], [0, 0, 6, 6])
     assert taps == [90]
+
+
+def _wire_lights(svc):
+    from hmid.lighting import mystic as M
+    class Dev:
+        def read(self):
+            b = bytearray(M.SIZE)
+            b[0] = M.REPORT
+            return b
+        def write(self, b): pass
+    svc.actions.lights.factory = lambda: M.MysticLight(Dev())
+
+
+def test_light_apply_resyncs_the_panel(svc, fake):
+    # The panel re-asserts the light effect it last confirmed (every ~20-120 s), so every
+    # apply is followed by a handshake that makes it re-adopt the controller's state.
+    _wire_lights(svc)
+    assert svc.handle("light 82") == "ok"
+    msgs = P.handshake(user_scenario=svc.conf["menu_user_scenario"], mystic_light=svc.conf["menu_mystic_light"])
+    assert fake.script()[-len(msgs):] == [f"msg {m}" for m in msgs]
+
+
+def test_light_apply_survives_resync_failure(svc, fake):
+    _wire_lights(svc)
+    def boom(*a):
+        raise OSError("panel gone")
+    svc.panel.handshake = boom
+    assert svc.handle("light 92") == "ok"
+    assert svc.actions.lights.current == 92
+
+
+def test_light_choice_persists_for_next_start(svc, fake, tmp_path):
+    # Choosing a light (hmictl or panel) saves it, so the next start applies the user's
+    # last light instead of the default light_on_start.
+    _wire_lights(svc)
+    assert svc.handle("light 84") == "ok"
+    assert svc.conf["light_on_start"] == 84
+    state = json.loads((tmp_path / "hmid-state.json").read_text())
+    assert state["light_on_start"] == 84
+
+
+def test_tapped_light_choice_persists(svc, fake, tmp_path):
+    _wire_lights(svc)
+    svc.actions.run(svc.actions.map[83], 83)
+    state = json.loads((tmp_path / "hmid-state.json").read_text())
+    assert state["light_on_start"] == 83
+
+
+def test_light_cpu_temp_follow_resyncs(svc, fake):
+    # Item 89 keeps following the CPU temperature; every colour change is a new light
+    # state, so it resyncs the panel just like an apply does.
+    _wire_lights(svc)
+    calls = []
+    svc.actions.lights.on_applied = lambda item: calls.append(item)
+    svc.actions.lights.temp_source = lambda: 90
+    svc.actions.lights(items.MYSTIC_CPU_TEMP)
+    deadline = time.time() + 10
+    while calls.count(items.MYSTIC_CPU_TEMP) < 2 and time.time() < deadline:
+        time.sleep(0.05)
+    svc.actions.lights.current = None     # stop the follow thread
+    assert calls.count(items.MYSTIC_CPU_TEMP) >= 2
 
 
 def test_menu_screen_taps_count_at_once(svc, fake):

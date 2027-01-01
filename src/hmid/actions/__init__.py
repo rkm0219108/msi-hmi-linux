@@ -87,7 +87,8 @@ HELPER_KINDS = ("user:", "root:", "builtin:timer_alarm", "builtin:timer_stop")
 
 
 class Actions:
-    def __init__(self, overrides=None, log=print, send_msg=None, light_colors=None, cpu_temp=None, on_theme=None):
+    def __init__(self, overrides=None, log=print, send_msg=None, light_colors=None, cpu_temp=None,
+                 on_theme=None, on_lights=None):
         from .. import privileged
         self.map = dict(DEFAULT_ACTIONS)
         for k, v in (overrides or {}).items():
@@ -98,7 +99,7 @@ class Actions:
         self.free_memory = FreeMemory(send_msg or (lambda m: None), log,
                                       drop=(lambda: privileged.call("drop-caches", timeout=60)) if self.delegate else None)
         self.alarm = AlarmState(log) if self.delegate else Alarm(self.session, log)
-        self.lights = Lights(light_colors, log, temp_source=cpu_temp)
+        self.lights = Lights(light_colors, log, temp_source=cpu_temp, on_applied=on_lights)
         self.builtins = {
             "free_memory": lambda item: self.free_memory(),
             "timer_alarm": lambda item: self.alarm.start(),

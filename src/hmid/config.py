@@ -35,17 +35,18 @@ DEFAULTS = {
     # touch actions and lights
     "touch_actions": {},               # {"<item>": "user:cmd" | "root:cmd" | "builtin:name" | "none"}
     "light_colors": {"82": "0ABAB5"},  # Mystic Light colour per effect item (82 = Steady, Tiffany blue)
-    "light_on_start": 92,              # effect applied when the service starts (92 = Rainbow); null = keep
+    "light_on_start": 92,              # effect applied when the service starts (92 = Rainbow); null = keep.
+                                       # A light chosen at runtime (tap / hmictl light) updates it; state wins
     # network
     "proxy": None,                     # web requests of layouts: "socks5h://127.0.0.1:1080", "http://host:3128"; null = direct
     # troubleshooting
     "debug_events": False,             # log every change the panel reports (item / touch flag)
 }
 
-# changed while running (panel buttons, hmictl layout/theme/brightness/hwmon) and kept in
-# STATE, which hmid may write; everything else lives only in PATH, which hmid may not write
-# (it holds root commands: touch_actions)
-PERSISTED = ("screen", "brightness", "hwmon_mode", "theme")
+# changed while running (panel buttons, hmictl layout/theme/brightness/hwmon/lights) and kept
+# in STATE, which hmid may write; everything else lives only in PATH, which hmid may not
+# write (it holds root commands: touch_actions)
+PERSISTED = ("screen", "brightness", "hwmon_mode", "theme", "light_on_start")
 
 
 def state_path_for(conf_path: str) -> str:
